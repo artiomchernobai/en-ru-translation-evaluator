@@ -7,6 +7,7 @@ import pandas as pd
 import streamlit as st
 from src.ui.statistics_model import STAGES, collect_statistics, manifest
 from src.ui.statistics_labels import metric_labels, STATUSES, MODES
+from src.ui.statistics_fields import comparison_keys
 
 TITLES={'texts':'Тексты','aligned':'Vecalign',**STAGES}
 NOTES={
@@ -27,7 +28,7 @@ def _load(root, signature):
 
 def _table(records, targets):
     by_target={r['target']:r for r in records}
-    keys=sorted({k for r in records for k in r['metrics']})
+    keys=comparison_keys(records)
     zero_prefixes=('signals.','groups.type.','fragment_status.','by_category.','by_severity.','observations_by_kind.')
     labels=metric_labels(keys)
     return pd.DataFrame([{'Метрика':labels[k],'Код':k,**{
@@ -37,7 +38,7 @@ def _table(records, targets):
 
 def render_statistics(root):
     st.subheader('Статистика · сравнение переводов')
-    st.caption('Все числовые метрики существующих результатов. Отсутствующая оценка — пустая ячейка. Общий рейтинг не вычисляется: показатели имеют разные шкалы и смысл.')
+    st.caption('Сравнение показателей без повторяющихся полей. Отсутствующая оценка — пустая ячейка. Общий рейтинг не вычисляется: показатели имеют разные шкалы и смысл.')
     if st.button('Обновить статистику',key='statistics_refresh'):_load.clear()
     with st.spinner('Чтение результатов и проверка актуальности…'):
         result=_load(str(root.resolve()),manifest(root))
@@ -89,7 +90,7 @@ def render_statistics(root):
                 return str(value)
             for target in targets:shown[target]=shown[target].map(display)
             st.dataframe(shown,hide_index=True,width='stretch')
-            numeric=[k for r in items for k,v in r['metrics'].items() if type(v) in (int,float)]
+            numeric=[k for r in items for k in table['Код'] if type(r['metrics'].get(k)) in (int,float)]
             if numeric:
                 options=sorted(set(numeric))
                 preferred={'texts':'target.normalized.sentences','aligned':'cost.paired.mean','word_alignment':'itermax.source.linked_fraction',
@@ -99,7 +100,9 @@ def render_statistics(root):
                 chart=table.loc[table['Код']==metric,targets].T
                 chart.columns=['Значение'];chart.index.name='Перевод'
                 chart['Значение']=pd.to_numeric(chart['Значение'],errors='coerce')
-                if chart['Значение'].notna().any():st.bar_chart(chart.dropna(),color='#5b9bd5')
+                if chart['Значение'].notna().any():
+                    with st.container(width=560,key='statistics_chart_'+stage):
+                        st.bar_chart(chart.dropna(),height=520,width='stretch',color='#5b9bd5')
             with st.expander('Модели и параметры расчёта'):
                 st.json({r['target']:r['profile'] for r in items})
     with tabs[-1]:

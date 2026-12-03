@@ -134,6 +134,12 @@ def test_statistics_page_reads_existing_artifacts_and_builds_comparison(applicat
             page.get_by_role('tab',name='COMETKiwi',exact=True).click()
             playwright.expect(page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_role('combobox',name='Метрика на графике',exact=True)).to_have_value('Средний COMETKiwi по оценённым окнам')
             playwright.expect(page.get_by_role('button',name='Скачать статистику JSON',exact=True)).to_be_visible()
+            plot=page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_test_id('stVegaLiteChart')
+            playwright.expect(plot).to_be_visible()
+            box=plot.bounding_box()
+            assert box['width']<=565 and box['height']>=500
+            assert page.title()=='Анализ перевода'
+            playwright.expect(page.get_by_role('button',name='Запуск',exact=True)).to_be_visible()
             assert not errors
 
 
@@ -149,7 +155,7 @@ def test_click_links_themes_layout_and_safe_text(application):
             page.get_by_role('button',name='Связи слов',exact=True).click()
             page.locator('.review').wait_for()
             page.wait_for_function("parseFloat(getComputedStyle(document.querySelector('h1')).fontSize) < 24")
-            title = page.get_by_role('heading', name='Text Pipeline · Workbench').bounding_box()
+            title = page.get_by_role('heading', name='Анализ перевода').bounding_box()
             header = page.get_by_test_id('stHeader').bounding_box()
             assert title['y'] >= header['y']+header['height']
             assert not page.get_by_text('Окно A', exact=True).count()

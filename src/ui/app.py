@@ -17,8 +17,10 @@ from src.ui.views.statistics import render_statistics
 from src.ui.components.jobs import render_controls, render_console
 from src.ui.components.layout import fit_viewers
 
+APP_TITLE = 'Анализ перевода'
+
 def configure_page() -> None:
-    st.set_page_config(page_title="Text Pipeline · Workbench", page_icon="📄", layout="wide", initial_sidebar_state="collapsed")
+    st.set_page_config(page_title=APP_TITLE, page_icon="📄", layout="wide", initial_sidebar_state="collapsed")
     st.html("""
     <style>
     .block-container {padding:4.25rem 1.25rem 1rem;max-width:none;}
@@ -43,7 +45,7 @@ def _navigate(page):
 
 def main(root: Path = ROOT) -> None:
     configure_page()
-    st.title("Text Pipeline · Workbench")
+    st.title(APP_TITLE)
     pages = {'Файлы':'Файлы проекта', 'Проверка':'Связи слов', 'Выравнивание':'Группы предложений',
              'Оценка перевода':'Оценки COMETKiwi', 'Кандидаты':'Кандидаты на проверку', 'MQM':'Отчёты MQM', 'Статистика':'Статистика', 'Настройки':'Настройки'}
     page = st.session_state.get('navigation','Файлы')

@@ -39,7 +39,7 @@ def run_stage(root: Path, stage: str, docs: list[str], max_size: int | None = No
     if not docs or any(doc not in DOCUMENTS for doc in docs):
         raise ValueError("Недопустимый список документов")
     if stage == "all" and (SOURCE not in docs or not any(d in docs for d in TARGETS)):
-        raise ValueError("Полный пайплайн требует оригинал и хотя бы один перевод")
+        raise ValueError("Для полного цикла обработки выберите оригинал и хотя бы один перевод")
     execution = STAGES if stage == "all" else (stage,)
     for step in execution:
         print(f"\n{'=' * 20} {step.upper()} {'=' * 20}", flush=True)
