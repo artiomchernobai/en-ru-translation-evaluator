@@ -5,8 +5,8 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
-from src.ui.statistics_model import STAGES, collect_statistics, manifest
-from src.ui.statistics_labels import metric_labels, STATUSES, MODES
+from src.ui.statistics_model import STAGES, collect_statistics, manifest, key_statistics
+from src.ui.statistics_labels import metric_labels, STATUSES, MODES, METHODS
 from src.ui.statistics_fields import comparison_keys
 
 TITLES={'texts':'Тексты','aligned':'Vecalign',**STAGES}
@@ -36,6 +36,31 @@ def _table(records, targets):
                 if target in by_target else None) for target in targets}} for k in keys])
 
 
+def render_key_statistics(summaries):
+    st.subheader('Ключевые показатели')
+    def number(value):return '—' if value is None else f'{value:.3f}'
+    def percent(value):return '—' if value is None else f'{value:.1%}'
+    for start in range(0,len(summaries),2):
+        columns=st.columns(min(2,len(summaries)-start))
+        for column,summary in zip(columns,summaries[start:start+2]):
+            with column, st.container(border=True):
+                st.markdown('**'+summary['target']+'**')
+                for row in range(3):
+                    left,right=st.columns(2)
+                    if row==0:
+                        left.metric('Средняя стоимость Vecalign',number(summary['vecalign_mean']),help='Средняя стоимость групп с обеими сторонами. Не вероятность ошибки.')
+                        right.metric('Среднее сходство слов',number(summary['word_similarity_mean']),help='Среднее косинусное сходство принятых связей выбранного метода, только там, где сохранены оценки сходства. Не оценка правильности перевода.')
+                    elif row==1:
+                        left.metric('Средний COMETKiwi',number(summary['comet_mean']),help='Среднее только по оценённым окнам. Выше — лучше; пропущенные окна не считаются нулями.')
+                        right.metric('Предупреждения MQM','—' if summary['mqm_warnings'] is None else str(summary['mqm_warnings']),help='Уникальные предложения ошибок плюс неопределённые наблюдения и замечания к выравниванию. Допустимые варианты и отклонённые ответы не включаются. Это замечания модели, не ошибки, подтверждённые человеком.')
+                    else:
+                        left.metric('Максимальный приоритет','—' if summary['candidate_priority_max'] is None else f"{summary['candidate_priority_max']:g}",help='Максимум среди групп-кандидатов. Это баллы приоритета проверки, не процент вероятности ошибки.')
+                        right.metric('Средний приоритет',number(summary['candidate_priority_mean']),help='Среднее по группам-кандидатам сохранённого отчёта, не по всему тексту и не по объединённым окнам. Если кандидатов нет, значение не вычисляется.')
+                st.caption(f"Связи слов: {METHODS.get(summary['word_method'],'нет данных')} · обработано групп {percent(summary['word_computed_fraction'])}; среднее покрытие оригинала и перевода в вычисленных группах {percent(summary['word_coverage_mean'])}. Оценено окон COMETKiwi: {percent(summary['comet_scored_fraction'])}.")
+                st.caption(f"MQM: {STATUSES.get(summary['mqm_status'],'нет данных')} · охват слов оригинала {percent(summary['mqm_source_word_fraction'])}.")
+                if summary['includes_stale']:st.caption('Включены устаревшие результаты.')
+
+
 def render_statistics(root):
     st.subheader('Статистика · сравнение переводов')
     st.caption('Сравнение показателей без повторяющихся полей. Отсутствующая оценка — пустая ячейка. Общий рейтинг не вычисляется: показатели имеют разные шкалы и смысл.')
@@ -60,6 +85,8 @@ def render_statistics(root):
     if any(r['stale'] for r in selected):st.warning('Обнаружены устаревшие результаты. По умолчанию они исключены из таблиц и графиков; подробности доступны в источниках данных.')
     original_versions={r.get('fingerprints',{}).get('source') for r in current if r.get('fingerprints',{}).get('source')}
     if len(original_versions)>1:st.warning('В результатах используются разные версии оригинала. Прямое сравнение метрик некорректно без пересчёта на общем тексте.')
+    headlines=key_statistics(current,targets)
+    render_key_statistics(headlines)
     inventory=[{'Перевод':r['target'],'Этап':TITLES[r['stage']],'Режим':MODES.get(r['mode'],'Неизвестный режим'),'Статус':STATUSES.get(r['status'],'Неизвестный статус'),
                 'Устарел':r['stale'],'Проверено входов по SHA-256':r['verified_inputs'],
                 'Обновлён (Бухарест)':datetime.fromtimestamp(r['mtime_ns']/1e9,ZoneInfo('Europe/Bucharest')).isoformat(timespec='seconds'),
@@ -112,6 +139,6 @@ def render_statistics(root):
             st.warning('Некоторые файлы не прочитаны; остальные результаты доступны.')
             st.dataframe(result['issues'],hide_index=True,width='stretch')
     export={'schema_version':1,'source':source,'mode':mode,'translations':targets,
-            'records':current,'issues':result['issues']}
+            'records':current,'key_metrics':headlines,'issues':result['issues']}
     st.download_button('Скачать статистику JSON',json.dumps(export,ensure_ascii=False,indent=2,allow_nan=False).encode('utf-8'),
                        file_name='translation-statistics.json',mime='application/json',key='statistics_download')

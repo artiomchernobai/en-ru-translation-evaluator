@@ -131,6 +131,10 @@ def test_statistics_page_reads_existing_artifacts_and_builds_comparison(applicat
             page.goto(application)
             page.get_by_role('button',name='Статистика',exact=True).click()
             playwright.expect(page.get_by_role('heading',name='Статистика · сравнение переводов',exact=True)).to_be_visible()
+            headline=page.get_by_test_id('stMetric').filter(has_text='Средний COMETKiwi').get_by_test_id('stMetricValue')
+            playwright.expect(headline).to_have_text('0.750')
+            assert headline.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=28
+            assert headline.bounding_box()['y']<page.get_by_role('tablist').bounding_box()['y']
             page.get_by_role('tab',name='COMETKiwi',exact=True).click()
             playwright.expect(page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_role('combobox',name='Метрика на графике',exact=True)).to_have_value('Средний COMETKiwi по оценённым окнам')
             playwright.expect(page.get_by_role('button',name='Скачать статистику JSON',exact=True)).to_be_visible()
@@ -245,6 +249,9 @@ def test_candidate_evidence_highlighting_and_safe_text(application):
             page.screenshot(path='/tmp/full-candidate-reader.png')
             playwright.expect(page.get_by_text('Записи Vecalign и контекст окна', exact=True)).to_be_visible()
             playwright.expect(page.locator('.st-key-right_actions').get_by_role('button', name='Кандидаты на проверку', exact=True)).to_have_count(1)
+            guide=page.get_by_role('heading',name='Признаки и баллы приоритета',exact=True)
+            guide.scroll_into_view_if_needed()
+            playwright.expect(guide).to_be_visible()
             assert not page.get_by_test_id('stException').count()
             assert not dialogs
 

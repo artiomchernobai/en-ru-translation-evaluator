@@ -11,6 +11,7 @@ from src.processing.evaluation.settings import read_settings
 from src.ui.candidate_model import candidate_payload
 from src.ui.components.candidate_review import show_candidate_review
 from src.processing.analysis.fragments import review_fragments
+from src.processing.analysis.priorities import SIGNALS, PRIORITY_LIMIT, priority_rows
 
 
 def highlight(text, spans):
@@ -32,7 +33,7 @@ def highlight(text, spans):
     return '<div style="white-space:pre-wrap;overflow-wrap:anywhere;color:inherit">' + ''.join(parts) + '</div>'
 
 
-def render_candidates(root: Path):
+def _render_candidates(root: Path):
     st.subheader('Кандидаты на проверку')
     st.caption('Кандидаты требуют проверки · нормализованный текст · вердикты модели доступны в отчётах MQM.')
     view_column, run_column = st.columns([3,1])
@@ -59,7 +60,7 @@ def render_candidates(root: Path):
         items = [c for c in review_fragments(data) if not selected_codes or any(s['code'] in selected_codes for s in c['signals'])]
         if not items:
             st.info('Кандидатов по выбранному фильтру нет. Это не доказывает отсутствие смысловых ошибок.')
-            return
+            return data
         selection_column, highlight_column = st.columns([3, 2])
         with selection_column:
             index = fragment_selector(items, key='candidate_index', label='Группа · приоритет проверки',
@@ -94,5 +95,34 @@ def render_candidates(root: Path):
             st.json(signals)
         st.caption('Записи Vecalign и контекст окна')
         st.code('\n'.join(g['vecalign_line'] for g in task['window']['alignments']), language=None)
+        return data
     except (OSError, ValueError, KeyError, TypeError, IndexError) as error:
         st.error(f'Не удалось открыть отчёт: {error}')
+
+
+def render_priority_guide(report=None):
+    st.subheader('Признаки и баллы приоритета')
+    st.caption(f'Текущие правила: приоритет группы — сумма баллов с ограничением {PRIORITY_LIMIT}. '
+               'Каждый признак учитывается один раз на группу, независимо от числа помеченных слов. '
+               'Для объединённого фрагмента используется максимум приоритетов его якорей. '
+               'Повторные сигналы контекста не суммируются заново. Приоритет не является вероятностью ошибки.')
+    rows=priority_rows()
+    if report is not None:
+        for code,row in zip(SIGNALS,rows):
+            observed={s['weight'] for c in report.get('candidates',[]) for s in c['signals']
+                      if s['code']==code and type(s.get('weight')) in (int,float)}
+            row['Баллы в открытом отчёте']=', '.join(str(w) for w in sorted(observed)) if observed else '—'
+        config=report.get('configuration',{})
+        if not isinstance(config,dict):config={}
+        def threshold(key):
+            value=config.get(key)
+            return f'{value:.4f}' if type(value) in (int,float) else 'не сохранён'
+        st.caption('Пороги открытого отчёта: нижний COMETKiwi — '+threshold('low_comet_threshold')+
+                   '; верхний Vecalign — '+threshold('high_vecalign_threshold')+'. '
+                   'Показаны все признаки, даже если они не встречаются в выбранном отчёте или фильтре.')
+    st.dataframe(rows,hide_index=True,width='stretch',height='content')
+
+
+def render_candidates(root: Path):
+    report=_render_candidates(root)
+    render_priority_guide(report)

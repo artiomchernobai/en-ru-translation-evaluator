@@ -3,6 +3,7 @@ import re
 from collections import Counter
 from decimal import Decimal
 from .locations import locate
+from .priorities import signal_weight
 
 ORDINALS = [
     (1, r'перв\w*', 'first'), (2, r'втор\w*', 'second'), (3, r'трет\w*', 'third'),
@@ -73,15 +74,15 @@ def lexical_signals(words, block, glossary):
     source, target = words['source'], words['target']
     si, ti = block['source']['sentence_indices'], block['target']['sentence_indices']
     signals = []
-    def add(code, message, a, b, weight):
-        signals.append({'code': code, 'message': message, 'source_spans': a, 'target_spans': b, 'weight': weight})
+    def add(code, message, a, b, weight=None):
+        signals.append({'code': code, 'message': message, 'source_spans': a, 'target_spans': b, 'weight': signal_weight(code) if weight is None else weight})
     a, b = quantities(source, si), quantities(target, ti)
     if Counter((kind, value) for kind, value, _ in a) != Counter((kind, value) for kind, value, _ in b):
-        add('quantity_mismatch', 'Числа, века или величины требуют сопоставления; возможен сдвиг границ.', [x[2] for x in a], [x[2] for x in b], 35)
+        add('quantity_mismatch', 'Числа, века или величины требуют сопоставления; возможен сдвиг границ.', [x[2] for x in a], [x[2] for x in b])
     patterns = {'ru': r'\b(?:не|нет|никогда|нельзя|невозможно)\b', 'en': r"\b(?:not|no|never|cannot|neither|without)\b|n['’]t\b"}
     a, b = matches(source, si, patterns.get(source['language'], '(?!)')), matches(target, ti, patterns.get(target['language'], '(?!)'))
     if bool(a) != bool(b):
-        add('negation_mismatch', 'Различается явное отрицание; возможны идиома или перефразирование.', a, b, 15)
+        add('negation_mismatch', 'Различается явное отрицание; возможны идиома или перефразирование.', a, b)
     concepts = {'source': [], 'target': []}
     term_spans = {'source': [], 'target': []}
     for entry in glossary:
@@ -92,7 +93,7 @@ def lexical_signals(words, block, glossary):
                 term_spans[side].extend(spans)
     if set(concepts['source']) != set(concepts['target']):
         add('terminology_mismatch', f"Различаются понятия словаря: {concepts['source']} / {concepts['target']}. Проверить контекст и границы.",
-            term_spans['source'], term_spans['target'], 40)
+            term_spans['source'], term_spans['target'])
     word = block['word_alignment']
     if word['status'] == 'computed':
         links = word['methods'][words['selected_method']]
@@ -121,11 +122,11 @@ def lexical_signals(words, block, glossary):
                 selected = reliable_absence
             spans[side] = [locate(doc, t['sentence_index'], t['sentence_char_start'], t['sentence_char_end']) for t in selected]
         if spans['source'] or spans['target']:
-            add('unlinked_content', 'Содержательные токены без связей SimAlign; это не доказательство пропуска.', spans['source'], spans['target'], 10)
+            add('unlinked_content', 'Содержательные токены без связей SimAlign; это не доказательство пропуска.', spans['source'], spans['target'])
         if uncertain['source'] or uncertain['target']:
             # Correlated word signals must not increase priority by being counted twice.
-            weight = 0 if spans['source'] or spans['target'] else 3
+            weight = signal_weight('word_alignment_uncertain',has_unlinked_content=bool(spans['source'] or spans['target']))
             add('word_alignment_uncertain', 'Нет принятой связи: фильтрация, значимые альтернативы или граница группы. Сначала проверить выравнивание, это не признак пропуска перевода.', uncertain['source'], uncertain['target'], weight)
     elif word['status'] == 'skipped_too_long':
-        add('word_alignment_unavailable', 'Выравнивание слов для группы не вычислено.', [], [], 5)
+        add('word_alignment_unavailable', 'Выравнивание слов для группы не вычислено.', [], [])
     return signals
