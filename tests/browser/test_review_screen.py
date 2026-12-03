@@ -122,6 +122,21 @@ def test_weak_alternatives_are_distinct_and_can_be_disabled(application):
             playwright.expect(target.locator('.weak-related')).to_have_count(0)
 
 
+def test_statistics_page_reads_existing_artifacts_and_builds_comparison(application):
+    with playwright.sync_playwright() as p:
+        executable = os.environ.get('CHROMIUM_PATH') or shutil.which('chromium')
+        with p.chromium.launch(executable_path=executable,headless=True,args=['--no-sandbox']) as browser:
+            page=browser.new_page(viewport={'width':1600,'height':1000})
+            errors=[];page.on('pageerror',lambda e:errors.append(str(e)))
+            page.goto(application)
+            page.get_by_role('button',name='Статистика',exact=True).click()
+            playwright.expect(page.get_by_role('heading',name='Статистика · сравнение переводов',exact=True)).to_be_visible()
+            page.get_by_role('tab',name='COMETKiwi',exact=True).click()
+            playwright.expect(page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_role('combobox',name='Метрика на графике',exact=True)).to_have_value('Средний COMETKiwi по оценённым окнам')
+            playwright.expect(page.get_by_role('button',name='Скачать статистику JSON',exact=True)).to_be_visible()
+            assert not errors
+
+
 def test_click_links_themes_layout_and_safe_text(application):
     with playwright.sync_playwright() as p:
         executable = os.environ.get('CHROMIUM_PATH') or shutil.which('chromium')
