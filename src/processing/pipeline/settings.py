@@ -18,7 +18,7 @@ DEFAULTS = {
 def read_settings(root):
     path = Path(root)/'data/pipeline_settings.json'
     raw = json.loads(path.read_text(encoding='utf-8-sig')) if path.exists() else {}
-    if not isinstance(raw, dict) or set(raw)-set(DEFAULTS): raise ValueError('Unknown pipeline settings')
+    if not isinstance(raw, dict) or set(raw)-set(DEFAULTS): raise ValueError('Неизвестные параметры обработки и анализа')
     result = deepcopy(DEFAULTS)
     for key, value in raw.items():
         if isinstance(result[key], dict):

@@ -186,3 +186,34 @@ def test_metric_descriptions_cover_generated_results_and_unknown_keys_are_readab
     labels=metric_labels(['future.unfamiliar.metric','future.other.metric'])
     assert len(set(labels.values()))==2
     assert all(label.startswith('Дополнительный показатель') for label in labels.values())
+
+
+def test_duplicate_aliases_are_hidden_without_removing_distinct_or_conflicting_metrics():
+    from src.ui.statistics_fields import comparison_keys
+    records=[{'metrics':{'coverage.analyzed_groups':4,'coverage.analyzed_fragments':4,
+                         'coverage.statuses.completed':3,'fragment_status.completed':3,
+                         'by_severity.major':3,'by_severity.minor':3}}]
+    before=deepcopy(records)
+    keys=comparison_keys(records)
+    assert 'coverage.analyzed_groups' not in keys and 'coverage.analyzed_fragments' in keys
+    assert 'coverage.statuses.completed' not in keys and 'fragment_status.completed' in keys
+    assert 'by_severity.major' in keys and 'by_severity.minor' in keys
+    assert records==before  # Export and stored metrics remain complete.
+    records.append({'metrics':{'coverage.analyzed_groups':5,'coverage.analyzed_fragments':2}})
+    keys=comparison_keys(records)
+    assert 'coverage.analyzed_groups' in keys and 'coverage.analyzed_fragments' in keys
+
+
+def test_new_title_and_run_button_preserve_all_stage_submission(tmp_path):
+    from unittest.mock import patch
+    app=AppTest.from_string(f'from pathlib import Path\nfrom src.ui.app import main\nmain(Path({str(tmp_path)!r}))').run()
+    assert app.title[0].value=='Анализ перевода'
+    assert app.button(key='all').label=='Запуск'
+    with patch('src.ui.components.jobs.submit') as submit:
+        app.button(key='all').click().run()
+    assert not app.exception
+    assert submit.call_args.args[1]=='all'
+    app.button(key='nav_Настройки').click().run()
+    labels=[e.label for e in app.multiselect]+[e.label for e in app.selectbox]
+    assert 'Документы для обработки' in labels
+    assert not any('пайплайн' in text.lower() for text in labels+[e.value for e in app.caption])

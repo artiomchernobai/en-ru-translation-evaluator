@@ -10,7 +10,7 @@ def render_settings(root: Path) -> None:
     except (ValueError,OSError) as error: st.error(f"Не удалось сохранить настройки: {error}")
     st.subheader("Проект")
     st.code(str(ROOT), language=None)
-    st.caption("В этой версии имена документов согласованы с твоим существующим пайплайном.")
+    st.caption("Документы для анализа и язык каждого текста.")
     st.table([{"Документ": key, "Язык": value, "Вход": f"data/raw/{key}.txt"} for key, value in DOCUMENTS.items()])
     st.divider()
     st.subheader("Импорт файлов")
@@ -23,7 +23,7 @@ def render_settings(root: Path) -> None:
             st.error(str(exc))
     imported = [path for path in available_files(ROOT) if "imported" in path.parts and path.suffix == ".txt"]
     if imported:
-        st.caption("Чтобы использовать импортированный TXT как исходный текст пайплайна, явно назначьте ему документ. Существующий оригинал не перезаписывается.")
+        st.caption("Чтобы использовать импортированный TXT для обработки и анализа, назначьте ему документ. Существующий оригинал не перезаписывается.")
         file_sel = st.selectbox("Импортированный TXT", imported, format_func=lambda p:str(p.relative_to(ROOT)))
         destination = st.selectbox("Назначить документу", list(DOCUMENTS))
         if st.button("Копировать в data/raw"):
@@ -56,7 +56,7 @@ def render_pipeline_settings(root):
     settings=read_settings(root)
     st.subheader('Общие параметры CLI и интерфейса')
     with st.form('pipeline_settings'):
-        settings['documents']=st.multiselect('Документы пайплайна',list(DOCUMENTS),default=settings['documents'])
+        settings['documents']=st.multiselect('Документы для обработки',list(DOCUMENTS),default=settings['documents'])
         st.caption('Vecalign: размер — сумма N+M. 4 разрешает 2:2, 1:3 и 3:1.')
         v=settings['vecalign']
         v['max_size']=st.number_input('Максимальный размер группы Vecalign',min_value=2,max_value=8,value=v['max_size'])
@@ -65,7 +65,7 @@ def render_pipeline_settings(root):
         w=settings['word_alignment']
         w['model']=st.text_input('Энкодер SimAlign',value=w['model'])
         w['device']=st.selectbox('Устройство SimAlign',['cpu','cuda'],index=int(w['device']=='cuda'))
-        w['method']=st.selectbox('Метод для пайплайна',['itermax','inter','mwmf'],index=['itermax','inter','mwmf'].index(w['method']))
+        w['method']=st.selectbox('Метод выравнивания для анализа',['itermax','inter','mwmf'],index=['itermax','inter','mwmf'].index(w['method']))
         w['layer']=st.number_input('Слой энкодера',min_value=0,value=w['layer'])
         w['min_similarity']=st.number_input('Минимальное сходство связи',min_value=0.,max_value=1.,value=float(w['min_similarity']),step=.05)
         w['min_margin']=st.number_input('Минимальный отрыв от альтернативы',min_value=0.,max_value=1.,value=float(w['min_margin']),step=.01)

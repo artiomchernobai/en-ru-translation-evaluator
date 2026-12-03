@@ -64,7 +64,7 @@ python -m src.processing.main --stage cometkiwi
 python src/processing/main.py --stage cometkiwi
 ```
 
-Этап также включён в полный пайплайн после выравнивания слов. Сам COMETKiwi
+Этап также включён в полный цикл обработки после выравнивания слов. Сам COMETKiwi
 не использует результаты SimAlign, поэтому его можно запускать отдельно сразу
 после Vecalign. В UI есть кнопка этапа и страница просмотра результатов.
 

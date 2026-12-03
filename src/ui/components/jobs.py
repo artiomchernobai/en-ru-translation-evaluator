@@ -10,7 +10,7 @@ def render_controls(root: Path) -> None:
     ROOT = root
     with st.container(border=True, key="right_actions"):
         st.subheader("Этапы обработки")
-        st.caption("Выберите документы и выполните отдельный этап или весь пайплайн.")
+        st.caption("Выберите отдельный этап или запустите полный цикл обработки и анализа.")
         from src.processing.pipeline.settings import read_settings
         settings = read_settings(root)
         choices = settings['documents']
@@ -26,7 +26,7 @@ def render_controls(root: Path) -> None:
         if current:
             status = read_status(ROOT, current["id"])
             st.caption(f"Последняя задача: {current['stage']} · {status.get('state', 'unknown')}")
-        if st.button("▶ Запустить весь пайплайн", key="all", disabled=running or not choices, use_container_width=True, type="primary"):
+        if st.button("Запуск", key="all", disabled=running or not choices, use_container_width=True, type="primary"):
             submit(ROOT,"all", choices, max_size, del_percentile_frac)
         st.divider()
         for stage, title in STAGE_NAMES.items():

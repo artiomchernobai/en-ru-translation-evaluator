@@ -7,7 +7,7 @@ from .runner import run_stage
 
 
 def main(argv=None):
-    parser=argparse.ArgumentParser(description='Text processing pipeline')
+    parser=argparse.ArgumentParser(description='Обработка текстов и анализ перевода')
     parser.add_argument('--root',type=Path,default=ROOT)
     parser.add_argument('--stage',choices=['all',*STAGES],default='all')
     parser.add_argument('--documents',nargs='+')
