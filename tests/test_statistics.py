@@ -164,4 +164,25 @@ def test_statistics_navigation_empty_and_two_translations(tmp_path):
     assert any('version-a' in df.value.columns and 'version-b' in df.value.columns for df in app.dataframe)
     app.multiselect(key='statistics_targets_book').set_value(['version-b']).run()
     assert not app.exception
-    assert any(list(df.value.columns)==['Метрика','Код','version-b'] for df in app.dataframe)
+    assert any(list(df.value.columns)==['Метрика','version-b'] for df in app.dataframe)
+    assert all('Код' not in df.value.columns for df in app.dataframe)
+    table=next(df.value for df in app.dataframe if list(df.value.columns)==['Метрика','version-b'])
+    assert not any(str(v).startswith(('source.','target.','summary.','coverage.')) for v in table['Метрика'])
+    # The chart keeps its stored metric identity after changing the display label.
+    app.selectbox(key='statistics_metric_texts').set_value('target.normalized.tokens').run()
+    assert not app.exception
+
+
+def test_metric_descriptions_cover_generated_results_and_unknown_keys_are_readable(tmp_path):
+    from src.ui.statistics_labels import metric_label, metric_labels
+    artifacts(tmp_path)
+    keys={k for r in collect_statistics(tmp_path)['records'] for k in r['metrics']}
+    assert not [key for key in keys if metric_label(key) is None]
+    assert metric_label('source.cleaned.characters')=='Число символов оригинала после очистки'
+    assert metric_label('target.normalized.sentences')=='Число предложений перевода после нормализации'
+    extra=['groups.type.2:3','by_category.Accuracy/Omission','by_severity.critical',
+           'itermax.rejection.low_similarity','normalization.severity_weights.critical']
+    assert all(metric_label(key) for key in extra)
+    labels=metric_labels(['future.unfamiliar.metric','future.other.metric'])
+    assert len(set(labels.values()))==2
+    assert all(label.startswith('Дополнительный показатель') for label in labels.values())
