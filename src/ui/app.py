@@ -13,6 +13,7 @@ from src.ui.views.files import render_files
 from src.ui.views.review import render_review
 from src.ui.views.settings import render_settings
 from src.ui.views.sentence_alignment import render_alignment
+from src.ui.views.statistics import render_statistics
 from src.ui.components.jobs import render_controls, render_console
 from src.ui.components.layout import fit_viewers
 
@@ -44,7 +45,7 @@ def main(root: Path = ROOT) -> None:
     configure_page()
     st.title("Text Pipeline · Workbench")
     pages = {'Файлы':'Файлы проекта', 'Проверка':'Связи слов', 'Выравнивание':'Группы предложений',
-             'Оценка перевода':'Оценки COMETKiwi', 'Кандидаты':'Кандидаты на проверку', 'MQM':'Отчёты MQM', 'Настройки':'Настройки'}
+             'Оценка перевода':'Оценки COMETKiwi', 'Кандидаты':'Кандидаты на проверку', 'MQM':'Отчёты MQM', 'Статистика':'Статистика', 'Настройки':'Настройки'}
     page = st.session_state.get('navigation','Файлы')
     with st.container(key='navigation_buttons'):
         columns=st.columns(len(pages))
@@ -59,6 +60,7 @@ def main(root: Path = ROOT) -> None:
         elif page=="Оценка перевода": render_quality(root)
         elif page=="Кандидаты": render_candidates(root)
         elif page=="MQM": render_mqm(root)
+        elif page=="Статистика": render_statistics(root)
         else: render_settings(root)
     with sidebar:
         render_controls(root)
