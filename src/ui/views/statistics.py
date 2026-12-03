@@ -6,35 +6,17 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import streamlit as st
 from src.ui.statistics_model import STAGES, collect_statistics, manifest
+from src.ui.statistics_labels import metric_labels, STATUSES, MODES
 
 TITLES={'texts':'Тексты','aligned':'Vecalign',**STAGES}
-LABELS={
- 'groups.total':'Групп предложений', 'groups.source_only':'Групп только с оригиналом',
- 'groups.target_only':'Групп только с переводом','cost.paired.mean':'Средняя стоимость непустых пар Vecalign',
- 'source.sentences':'Предложений оригинала','target.sentences':'Предложений перевода',
- 'score.mean':'Средний COMETKiwi по оценённым окнам','score.median':'Медиана COMETKiwi',
- 'windows.scored_fraction':'Доля окон, оценённых COMETKiwi',
- 'candidate_group_fraction':'Доля групп с кандидатами', 'priority.mean':'Средний приоритет кандидатов',
- 'unique_error_proposals':'Уникальных предложений ошибок MQM',
- 'model_rechecked_error_proposals':'Предложений ошибок после повторной проверки моделью',
- 'coverage.source_word_fraction':'Доля слов оригинала в обработанных фрагментах MQM',
- 'coverage.fully_completed_fragments':'Полностью обработанных фрагментов MQM',
- 'observed_errors_per_1000_document_source_words':'Найдено предложений ошибок на 1000 слов всего оригинала',
- 'errors_per_1000_reviewed_fragment_source_words':'Предложений ошибок на 1000 слов проверенных фрагментов',
- 'weighted_error_points':'Взвешенные баллы предложений ошибок',
- 'runtime.seconds':'Время новых вызовов MQM в сохранённом запуске, с',
-}
-for method in ('inter','mwmf','itermax'):
-    for side,label in [('source','оригинала'),('target','перевода')]:
-        LABELS[f'{method}.{side}.linked_fraction']=f'{method}: доля связанных лексических токенов {label}'
 NOTES={
  'texts':'Размер исходных, очищенных и нормализованных текстов и число предложений/токенов. Разница длины сама по себе не является показателем качества перевода.',
  'aligned':'Стоимость Vecalign не является вероятностью ошибки. Пропуск может быть реальным расхождением переводов или ошибкой выравнивания.',
  'word_alignment':'Покрытие считается по лексическим токенам только вычисленных групп, как отношение сумм, а не среднее процентов. Сходство и наличие связи не доказывают точность перевода.',
  'corpus':'Корпус объединяет данные предыдущих этапов; наличие файла не подтверждает качество перевода.',
- 'translation_quality':'COMETKiwi оценивает всё окно: выше — лучше. Среднее взято только по scored, без нулей за пустые/слишком длинные окна. Перекрывающиеся окна не являются независимыми наблюдениями.',
+ 'translation_quality':'COMETKiwi оценивает всё окно: выше — лучше. Среднее взято только по оценённым окнам, без нулей за пустые или слишком длинные окна. Перекрывающиеся окна не являются независимыми наблюдениями.',
  'review_candidates':'Кандидаты и их приоритет — сигналы для проверки, не подтверждённые ошибки и не вероятность ошибки.',
- 'mqm_reports':'MQM содержит предложения модели, требующие проверки человеком. completed означает успешную обработку ответа. При частичном охвате частота по всему оригиналу не является оценкой полной частоты ошибок; выборка кандидатов смещена.',
+ 'mqm_reports':'MQM содержит предложения модели, требующие проверки человеком. Статус «Обработано» означает успешную обработку ответа. При частичном охвате частота по всему оригиналу не является оценкой полной частоты ошибок; выборка кандидатов смещена.',
 }
 
 
@@ -47,7 +29,8 @@ def _table(records, targets):
     by_target={r['target']:r for r in records}
     keys=sorted({k for r in records for k in r['metrics']})
     zero_prefixes=('signals.','groups.type.','fragment_status.','by_category.','by_severity.','observations_by_kind.')
-    return pd.DataFrame([{'Метрика':LABELS.get(k,k),'Код':k,**{
+    labels=metric_labels(keys)
+    return pd.DataFrame([{'Метрика':labels[k],'Код':k,**{
         target:(by_target[target]['metrics'].get(k,0 if k.startswith(zero_prefixes) else None)
                 if target in by_target else None) for target in targets}} for k in keys])
 
@@ -76,7 +59,7 @@ def render_statistics(root):
     if any(r['stale'] for r in selected):st.warning('Обнаружены устаревшие результаты. По умолчанию они исключены из таблиц и графиков; подробности доступны в источниках данных.')
     original_versions={r.get('fingerprints',{}).get('source') for r in current if r.get('fingerprints',{}).get('source')}
     if len(original_versions)>1:st.warning('В результатах используются разные версии оригинала. Прямое сравнение метрик некорректно без пересчёта на общем тексте.')
-    inventory=[{'Перевод':r['target'],'Этап':TITLES[r['stage']],'Режим':r['mode'],'Статус':r['status'],
+    inventory=[{'Перевод':r['target'],'Этап':TITLES[r['stage']],'Режим':MODES.get(r['mode'],'Неизвестный режим'),'Статус':STATUSES.get(r['status'],'Неизвестный статус'),
                 'Устарел':r['stale'],'Проверено входов по SHA-256':r['verified_inputs'],
                 'Обновлён (Бухарест)':datetime.fromtimestamp(r['mtime_ns']/1e9,ZoneInfo('Europe/Bucharest')).isoformat(timespec='seconds'),
                 'Файл':r['path'],'Замечания':'; '.join(r['warnings'])} for r in selected]
@@ -85,7 +68,7 @@ def render_statistics(root):
         row={'Перевод':target}
         for stage,title in TITLES.items():
             item=next((r for r in current if r['stage']==stage and r['target']==target),None)
-            row[title]=item['status'] if item else 'нет актуальных данных'
+            row[title]=STATUSES.get(item['status'],'Неизвестный статус') if item else 'нет актуальных данных'
         overview.append(row)
     st.dataframe(overview,hide_index=True,width='stretch')
     tabs=st.tabs(list(TITLES.values())+['Источники данных'])
@@ -97,7 +80,8 @@ def render_statistics(root):
             profiles={json.dumps(r['profile'],sort_keys=True,ensure_ascii=False) for r in items}
             if len(profiles)>1:st.warning('Параметры или модели различаются между переводами. Проверьте конфигурации перед сравнением.')
             table=_table(items,targets)
-            shown=table.copy()
+            labels=dict(zip(table['Код'],table['Метрика']))
+            shown=table.drop(columns='Код').copy()
             def display(value):
                 if pd.isna(value):return '—'
                 if type(value) is bool:return 'да' if value else 'нет'
@@ -111,7 +95,7 @@ def render_statistics(root):
                 preferred={'texts':'target.normalized.sentences','aligned':'cost.paired.mean','word_alignment':'itermax.source.linked_fraction',
                            'translation_quality':'score.mean','review_candidates':'candidate_group_fraction','mqm_reports':'coverage.source_word_fraction','corpus':'segments'}.get(stage)
                 metric=st.selectbox('Метрика на графике',options,index=options.index(preferred) if preferred in options else 0,
-                                    format_func=lambda k:LABELS.get(k,k),key='statistics_metric_'+stage)
+                                    format_func=lambda k,names=labels:names[k],key='statistics_metric_'+stage)
                 chart=table.loc[table['Код']==metric,targets].T
                 chart.columns=['Значение'];chart.index.name='Перевод'
                 chart['Значение']=pd.to_numeric(chart['Значение'],errors='coerce')
