@@ -257,3 +257,39 @@ def collect_statistics(root):
                 r['stale']=True;r['warnings'].append('Устарел результат предыдущего этапа');changed=True
         if not changed:break
     return {'records':records,'issues':issues}
+
+
+def key_statistics(records, targets):
+    """Six headline measures with explicit missing values and coverage context."""
+    result=[]
+    for target in targets:
+        stages={r['stage']:r for r in records if r['target']==target}
+        def value(stage,key):return stages.get(stage,{}).get('metrics',{}).get(key)
+        method=stages.get('word_alignment',{}).get('profile',{}).get('method')
+        fractions=[value('word_alignment',f'{method}.{side}.linked_fraction') for side in ('source','target')]
+        mqm=stages.get('mqm_reports',{}).get('metrics',{})
+        errors=mqm.get('unique_error_proposals')
+        unknown=mqm.get('observations_by_kind.uncertain',0)
+        alignment=mqm.get('observations_by_kind.alignment_issue',0)
+        known_observations=any(k.startswith('observations_by_kind.') for k in mqm) or mqm.get('unique_observations')==0
+        warnings=errors+unknown+alignment if errors is not None and known_observations else None
+        if mqm.get('coverage.analyzed_fragments',mqm.get('coverage.analyzed_groups'))==0:warnings=None
+        cost=value('aligned','cost.paired.mean')
+        if cost is None:cost=value('word_alignment','alignment.cost.paired.mean')
+        total=value('word_alignment','summary.block_count')
+        computed=value('word_alignment',f'{method}.computed_groups')
+        result.append({'target':target,'vecalign_mean':cost,
+                       'word_similarity_mean':value('word_alignment',f'{method}.similarity.mean'),
+                       'word_coverage_mean':mean(fractions) if all(type(f) in (int,float) for f in fractions) else None,
+                       'word_computed_fraction':computed/total if computed is not None and total else None,
+                       'word_method':method,'comet_mean':value('translation_quality','score.mean'),
+                       'comet_scored_fraction':value('translation_quality','windows.scored_fraction'),
+                       'candidate_priority_max':value('review_candidates','priority.max'),
+                       'candidate_priority_mean':value('review_candidates','priority.mean'),
+                       'mqm_warnings':warnings,'mqm_error_proposals':errors,
+                       'mqm_uncertain':unknown if 'mqm_reports' in stages else None,
+                       'mqm_alignment_issues':alignment if 'mqm_reports' in stages else None,
+                       'mqm_source_word_fraction':value('mqm_reports','coverage.source_word_fraction'),
+                       'mqm_status':stages.get('mqm_reports',{}).get('status'),
+                       'includes_stale':any(r['stale'] for r in stages.values())})
+    return result

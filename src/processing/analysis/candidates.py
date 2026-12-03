@@ -4,6 +4,7 @@ import math
 from .inputs import validate_inputs
 from .locations import whole_sentences
 from .rules import DEFAULT_GLOSSARY, lexical_signals
+from .priorities import signal_weight, PRIORITY_LIMIT
 
 
 def percentile(values, fraction):
@@ -33,22 +34,22 @@ def collect_candidates(words, comet, *, low_quantile=.1, high_quantile=.9, gloss
     for block, window in zip(blocks, windows):
         index = block['block_id']
         signals = lexical_signals(words, block, glossary)
-        def signal(code, message, weight):
-            signals.append({'code': code, 'message': message, 'weight': weight,
+        def signal(code, message):
+            signals.append({'code': code, 'message': message, 'weight': signal_weight(code),
                             'source_spans': whole_sentences(words['source'], block['source']['sentence_indices']),
                             'target_spans': whole_sentences(words['target'], block['target']['sentence_indices'])})
         if not block['source']['sentence_indices'] or not block['target']['sentence_indices']:
-            signal('sentence_gap', 'Пустая сторона Vecalign: возможны отсутствие текста или ошибка выравнивания.', 40)
+            signal('sentence_gap', 'Пустая сторона Vecalign: возможны отсутствие текста или ошибка выравнивания.')
         elif high is not None and block['vecalign_cost'] > high:
-            signal('high_vecalign_cost', 'Стоимость выше верхнего перцентиля этой пары.', 20)
+            signal('high_vecalign_cost', 'Стоимость выше верхнего перцентиля этой пары.')
         if window['verdict']['status'] != 'scored':
-            signal('comet_unscored', 'COMETKiwi не оценил окно; нулевой балл не подставляется.', 10)
+            signal('comet_unscored', 'COMETKiwi не оценил окно; нулевой балл не подставляется.')
         elif low is not None and window['verdict']['score'] < low:
-            signal('low_comet_window', 'Оценка всего окна ниже нижнего перцентиля этой пары; центральная ошибка не установлена.', 20)
+            signal('low_comet_window', 'Оценка всего окна ниже нижнего перцентиля этой пары; центральная ошибка не установлена.')
         candidate_id = f'group-{index}'
         if signals:
             candidates.append({'id': candidate_id, 'group_index': index, 'status': 'needs_review',
-                               'priority': min(100, sum(s['weight'] for s in signals)),
+                               'priority': min(PRIORITY_LIMIT, sum(s['weight'] for s in signals)),
                                'priority_is_probability': False, 'signals': signals,
                                'source_spans': whole_sentences(words['source'], block['source']['sentence_indices']),
                                'target_spans': whole_sentences(words['target'], block['target']['sentence_indices']),
@@ -71,7 +72,7 @@ def collect_candidates(words, comet, *, low_quantile=.1, high_quantile=.9, gloss
             'selected_word_method': words['selected_method'],
             'configuration': {'low_comet_quantile': low_quantile, 'high_vecalign_quantile': high_quantile,
                               'low_comet_threshold': low, 'high_vecalign_threshold': high,
-                              'glossary': deepcopy(glossary), 'word_uncertainty': {'minimum_similarity': .45, 'maximum_best_drop': .1, 'weight': 3}},
+                              'glossary': deepcopy(glossary), 'word_uncertainty': {'minimum_similarity': .45, 'maximum_best_drop': .1, 'weight': signal_weight('word_alignment_uncertain')}},
             'summary': {'groups': len(blocks), 'candidate_groups': len(candidates),
                         'semantic_tasks': len(tasks), 'semantic_groups_checked': 0,
                         'signal_count': sum(len(c['signals']) for c in candidates)},
