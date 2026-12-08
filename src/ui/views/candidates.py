@@ -14,6 +14,15 @@ from src.processing.analysis.fragments import review_fragments
 from src.processing.analysis.priorities import SIGNALS, PRIORITY_LIMIT, priority_rows
 
 
+def signal_description(signal):
+    """Keep historical signal details, omitting repeated interpretation boilerplate."""
+    text=signal['message']
+    return text.replace('; это не доказательство пропуска.', '.').replace(
+        ' Сначала проверить выравнивание, это не признак пропуска перевода.',
+        ' Показаны альтернативные или пограничные соответствия.').replace(
+        '; центральная ошибка не установлена.', '.')
+
+
 def highlight(text, spans):
     """Escape user text and merge overlapping half-open sentence ranges."""
     ranges = []
@@ -35,7 +44,7 @@ def highlight(text, spans):
 
 def _render_candidates(root: Path):
     st.subheader('Кандидаты на проверку')
-    st.caption('Кандидаты требуют проверки · нормализованный текст · вердикты модели доступны в отчётах MQM.')
+    st.caption('Подозрительные фрагменты нормализованного текста · результаты анализа доступны в отчётах MQM.')
     view_column, run_column = st.columns([3,1])
     view_mode = view_column.selectbox('Область просмотра', ['Фрагмент', 'Весь текст'], key='candidate_view_mode')
     current = st.session_state.get('ui_job')
@@ -59,7 +68,7 @@ def _render_candidates(root: Path):
         selected_codes = filter_column.multiselect('Сигналы', codes, key='candidate_signals')
         items = [c for c in review_fragments(data) if not selected_codes or any(s['code'] in selected_codes for s in c['signals'])]
         if not items:
-            st.info('Кандидатов по выбранному фильтру нет. Это не доказывает отсутствие смысловых ошибок.')
+            st.info('Кандидатов по выбранному фильтру нет.')
             return data
         selection_column, highlight_column = st.columns([3, 2])
         with selection_column:
@@ -82,9 +91,9 @@ def _render_candidates(root: Path):
         selected = highlight_column.selectbox('Подсветка основания', names, key='candidate_highlight')
         signals = [s for s in candidate['signals'] if selected == 'Все сигналы' or s['code'] == selected]
         with st.expander('Основания и значение приоритета'):
-            st.caption('Приоритет группы — сумма весов эвристик с ограничением 100. Для объединённого окна берётся максимум приоритетов его якорей, а не повторная сумма сигналов. Это не вероятность ошибки.')
+            st.caption('Приоритет группы — сумма весов эвристик с ограничением 100. Для объединённого окна берётся максимум приоритетов его якорей, а не повторная сумма сигналов.')
             for signal in signals:
-                st.write(f"{signal['code']}: {signal['message']}")
+                st.write(f"{signal['code']}: {signal_description(signal)}")
         fragment_navigation(items, selected=index, key='candidate_index',
                             indicator=lambda c: f"№{c['group_index']} · приоритет {c['priority']}")
         payload = candidate_payload(data, candidate, items, signals, mode=view_mode,
@@ -105,7 +114,7 @@ def render_priority_guide(report=None):
     st.caption(f'Текущие правила: приоритет группы — сумма баллов с ограничением {PRIORITY_LIMIT}. '
                'Каждый признак учитывается один раз на группу, независимо от числа помеченных слов. '
                'Для объединённого фрагмента используется максимум приоритетов его якорей. '
-               'Повторные сигналы контекста не суммируются заново. Приоритет не является вероятностью ошибки.')
+               'Сигналы контекста сохраняются вместе с приоритетом исходной группы.')
     rows=priority_rows()
     if report is not None:
         for code,row in zip(SIGNALS,rows):
