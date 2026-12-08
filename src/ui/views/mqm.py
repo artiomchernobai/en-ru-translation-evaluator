@@ -15,6 +15,9 @@ def render_mqm(root: Path):
     st.subheader('MQM · локальный анализ перевода')
     st.caption('GEMBA-MQM-подобная схема: модель предлагает замечания, программа проверяет цитаты. '
                'Метрики описывают найденные предложения ошибок и фактический охват проверки.')
+    st.info('Каждая метрика отражает отдельную сторону перевода. Комплексная оценка качества '
+            'строится на совместном анализе всех показателей и замечаний модели с учётом '
+            'оригинального текста, перевода и контекста.')
     current=st.session_state.get('ui_job')
     running=bool(current and current['process'].poll() is None)
     if st.button('Анализировать перевод локальной моделью',key='mqm_run',disabled=running):
@@ -32,7 +35,7 @@ def render_mqm(root: Path):
         metrics=report['metrics'];coverage=metrics['coverage']
         st.caption(f"{report['model']['name']} · статус {report['status']} · окон {coverage['analyzed_groups']} · охвачено {coverage.get('covered_groups',coverage['analyzed_groups'])}/{coverage['total_groups']} групп")
         download_column.download_button('Скачать MQM JSON',json.dumps(report,ensure_ascii=False,indent=2).encode('utf-8'),file_name=path.name,mime='application/json')
-        with st.expander('Сводные метрики и ограничения'):
+        with st.expander('Сводные метрики и охват'):
             if report['status']!='complete':st.warning('Отчёт неполный. Сохранённые замечания доступны; диагностика находится в отдельном файле.')
             if not coverage['entire_text_fully_analyzed']:
                 st.warning('Проверена часть текста. Частота по документу описывает найденные предложения ошибок без экстраполяции.')
@@ -63,9 +66,9 @@ def render_mqm(root: Path):
         fragment_navigation(fragments,selected=selected,key='mqm_fragment',
                             indicator=lambda f:f"№{f['group_index']} · {f['status']} · якоря {f['anchor_group_indices']}")
         if fragment['status']=='not_analyzed':st.info('Для этого подозрительного фрагмента вердикт модели пока отсутствует.')
-        elif fragment['status']=='completed' and not findings:st.info('Модель не предложила подтверждаемых цитатами ошибок; это не гарантия правильности перевода.')
+        elif fragment['status']=='completed' and not findings:st.info('Анализ завершён. Для этого фрагмента нет замечаний об ошибках.')
         if fragment.get('confirmation'):
-            st.caption(f"Повторная проверка моделью: {fragment['confirmation']} · требует проверки человеком")
+            st.caption(f"Повторная проверка моделью: {fragment['confirmation']}")
         shown=records if chosen=='__all__' else [by_id[chosen]]
         with st.container(height=110 if len(shown)>2 else 'content',border=False):
             for record in shown:

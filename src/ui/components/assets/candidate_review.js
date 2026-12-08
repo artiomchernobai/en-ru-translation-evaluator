@@ -12,16 +12,16 @@ export default function(component){
   heading.className='candidate-heading';heading.textContent=data.panes[side].document+(data.panes[side].missing_center?' · у выбранной группы нет текста на этой стороне':'');
   text.className='candidate-text';text.dataset.side=side;text.tabIndex=0;
   if(data.panes[side].missing_center){
-   const note=document.createElement('div');note.className='candidate-location-note';note.textContent='Сторона выбранной группы пуста. Ниже показан доступный контекст; точное место пропуска не установлено.';text.append(note);
+   const note=document.createElement('div');note.className='candidate-location-note';note.textContent='Сторона выбранной группы пуста. Ниже показан доступный контекст.';text.append(note);
   }else if(data.panes[side].has_review_area){
-   const note=document.createElement('div');note.className='candidate-location-note';note.textContent='Пунктиром отмечена область проверки, а не установленная ошибка в конкретных словах.';text.append(note);
+   const note=document.createElement('div');note.className='candidate-location-note';note.textContent='Пунктиром отмечена область проверки выбранного фрагмента.';text.append(note);
   }
   for(const record of data.panes[side].sentences){
    const sentence=document.createElement('div');sentence.className='candidate-sentence'+(record.context?' context':'');sentence.dataset.sentence=record.index;
    for(const part of record.pieces){
     const span=document.createElement('span');span.className='candidate-piece'+(part.suspect?' suspect':'')+(part.review_area?' review-area':'')+(part.active?' active':'');span.textContent=part.text;
-    if(part.active)span.title='Фрагмент, отмеченный выбранным сигналом; требует проверки';
-    else if(part.review_area)span.title='Область проверки: точные слова возможной ошибки не установлены';
+    if(part.active)span.title='Фрагмент выбранного сигнала';
+    else if(part.review_area)span.title='Область проверки: весь отмеченный фрагмент';
     if(part.title)span.title=part.title;
     if(part.marker){span.dataset.error=part.pick;span.dataset.marker=part.marker;if(part.severity)span.dataset.severity=part.severity;}
     if(part.pick!==null){

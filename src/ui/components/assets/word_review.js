@@ -17,7 +17,7 @@ export default function(component){
   const peers=token.partners.map(id=>nodes[opposite[side]].get(id)).filter(Boolean);
   peers.forEach(el=>el.classList.add('related'));
   const weak=(token.weak_partners||[]).map(a=>({node:nodes[opposite[side]].get(a.id),score:a.similarity})).filter(a=>a.node);
-  weak.forEach(a=>{a.node.classList.add('weak-related');a.node.title='Слабое соответствие · cosine '+a.score.toFixed(3)+' · не подтверждение перевода';});
+  weak.forEach(a=>{a.node.classList.add('weak-related');a.node.title='Слабое соответствие · cosine '+a.score.toFixed(3);});
   const focus=peers[0]||(weak[0]&&weak[0].node);
   if(focus){
    const pane=texts[opposite[side]],r=focus.getBoundingClientRect(),p=pane.getBoundingClientRect();

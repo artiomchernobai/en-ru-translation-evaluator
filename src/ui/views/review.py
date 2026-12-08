@@ -41,11 +41,11 @@ def render_review(root: Path) -> None:
         show_weak=c.checkbox('Показывать слабые соответствия',value=True,key='review_weak')
         with st.expander('Покрытие группы и альтернативы токенов'):
             weak_minimum=st.slider('Минимальное сходство слабого соответствия',0.,1.,.45,.01,key='review_weak_min')
-            st.caption('Показаны до трёх альтернатив, отстающих от лучшей не более чем на 0.10. Это сходство эмбеддингов, не подтверждение перевода.')
+            st.caption('Показаны до трёх альтернатив, отстающих от лучшей не более чем на 0.10. Альтернативы отбираются по сходству эмбеддингов.')
             st.json(block['word_alignment'].get('link_evidence',{}).get(method,[]))
             if 'link_evidence' not in block['word_alignment']:
                 st.info('В старом файле нет исходных предложений модели и причин фильтрации. Для их получения повторите этап выравнивания слов.')
-            st.caption('Покрытие — доля лексических токенов с принятой связью; не оценка верности перевода. Пустая сторона не считается ошибкой вычисления.')
+            st.caption('Покрытие — доля лексических токенов с принятой связью. Группы с пустой стороной учитываются отдельно.')
             links=block['word_alignment'].get('methods',{}).get(method,[])
             for side in ('source','target'):
                 ids=[i for i in block[side]['token_ids'] if not data[side]['tokens'][i]['is_punctuation']]

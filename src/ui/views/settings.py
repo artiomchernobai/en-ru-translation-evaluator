@@ -61,7 +61,7 @@ def render_pipeline_settings(root):
         v=settings['vecalign']
         v['max_size']=st.number_input('Максимальный размер группы Vecalign',min_value=2,max_value=8,value=v['max_size'])
         v['deletion_percentile']=st.number_input('Перцентиль пропуска Vecalign',min_value=0.,max_value=1.,value=float(v['deletion_percentile']),step=.05)
-        st.caption('Выравнивание слов. Порог — косинусное сходство, не вероятность верности перевода.')
+        st.caption('Выравнивание слов. Порог минимального косинусного сходства для принятия связи.')
         w=settings['word_alignment']
         w['model']=st.text_input('Энкодер SimAlign',value=w['model'])
         w['device']=st.selectbox('Устройство SimAlign',['cpu','cuda'],index=int(w['device']=='cuda'))

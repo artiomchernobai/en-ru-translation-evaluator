@@ -55,4 +55,4 @@ def render_alignment(root: Path) -> None:
             "Экспорт таблицы CSV", data="\ufeff" + output.getvalue(),
             file_name=f"review_{target}.csv", mime="text/csv", use_container_width=False,
         )
-    st.caption("Стоимость Vecalign — значение целевой функции, а не вероятность корректного перевода.")
+    st.caption("Стоимость Vecalign характеризует сопоставление выбранных групп предложений.")

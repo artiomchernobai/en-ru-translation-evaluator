@@ -11,7 +11,7 @@ from src.ui.components.fragments import fragment_selector, fragment_navigation
 def render_quality(root: Path):
     st.subheader('Оценка перевода · COMETKiwi')
     st.caption('Фиксированные или адаптивные окна вокруг центральной группы Vecalign. '
-               'Оценивается весь фрагмент; балл не является вероятностью ошибки.')
+               'Модель оценивает весь фрагмент вместе с его контекстом.')
     current = st.session_state.get('ui_job')
     running = bool(current and current['process'].poll() is None)
     if st.button('Оценить выбранные переводы', disabled=running, key='quality_run'):
