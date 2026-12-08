@@ -2,11 +2,33 @@
 import json
 import os
 import tempfile
+import time
 from copy import deepcopy
 from .words import _document, _fingerprint
 from src.processing.alignment.sentences import parse_alignment, parse_indices, validate_alignment
 
 from pathlib import Path
+
+
+def _replace_corpus_file(temporary: Path, output_path: Path) -> None:
+    """Retry brief Windows locks without removing the previous corpus."""
+    delays = (0.1, 0.2, 0.4, 0.8)
+    for attempt in range(len(delays) + 1):
+        try:
+            os.replace(temporary, output_path)
+            return
+        except PermissionError as error:
+            if getattr(error, 'winerror', None) in {5, 32, 33} and attempt < len(delays):
+                time.sleep(delays[attempt])
+                continue
+            raise PermissionError(
+                error.errno,
+                'Не удалось сохранить корпус. Закройте программы, удерживающие файл, '
+                'проверьте атрибут «только чтение» и права на файл и каталог. '
+                'Повторите этап «Корпус» после устранения причины. '
+                'Предыдущий файл не удалялся.',
+                str(output_path),
+            ) from error
 
 
 class CorpusBuilder:
@@ -180,7 +202,7 @@ class CorpusBuilder:
             with tempfile.NamedTemporaryFile('w',encoding='utf-8',dir=output_path.parent,delete=False) as stream:
                 temporary=Path(stream.name)
                 json.dump(corpus,stream,ensure_ascii=False,indent=2,allow_nan=False)
-            os.replace(temporary,output_path)
+            _replace_corpus_file(temporary, output_path)
         finally:
             if temporary:temporary.unlink(missing_ok=True)
 
