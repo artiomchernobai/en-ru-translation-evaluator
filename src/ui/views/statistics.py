@@ -21,6 +21,17 @@ NOTES={
 }
 
 
+def translation_label(target):
+    return {'glenny-translation-en':'glenny-translation',
+            'pevear-translation-en':'pevear-translation'}.get(target,target)
+
+
+def comparison_targets(records, source):
+    """Exclude obsolete short document IDs without merging unrelated artifacts."""
+    return sorted({r['target'] for r in records if r['source']==source
+                   and r['target'] not in {'glenny','pevear','pervear'}})
+
+
 @st.cache_data(show_spinner=False,max_entries=2)
 def _load(root, signature):
     return collect_statistics(Path(root))
@@ -44,7 +55,7 @@ def render_key_statistics(summaries):
         columns=st.columns(min(2,len(summaries)-start))
         for column,summary in zip(columns,summaries[start:start+2]):
             with column, st.container(border=True):
-                st.markdown('**'+summary['target']+'**')
+                st.markdown('**'+translation_label(summary['target'])+'**')
                 for row in range(3):
                     left,right=st.columns(2)
                     if row==0:
@@ -56,6 +67,21 @@ def render_key_statistics(summaries):
                     else:
                         left.metric('Максимальный приоритет','—' if summary['candidate_priority_max'] is None else f"{summary['candidate_priority_max']:g}",help='Максимальное число баллов среди групп-кандидатов; задаёт порядок их проверки.')
                         right.metric('Средний приоритет',number(summary['candidate_priority_mean']),help='Среднее по группам-кандидатам сохранённого отчёта, не по всему тексту и не по объединённым окнам. Если кандидатов нет, значение не вычисляется.')
+                for prefix, label, explanation in (
+                    ('vecalign','стоимость Vecalign','По группам с непустыми оригиналом и переводом.'),
+                    ('word_similarity','сходство слов','По принятым связям выбранного метода с сохранённым сходством.'),
+                    ('comet','COMETKiwi','Только по успешно оценённым окнам.')):
+                    left,right=st.columns(2)
+                    feminine=prefix=='vecalign'
+                    left.metric(('Минимальная ' if feminine else 'Минимальное ' if prefix=='word_similarity' else 'Минимальный ')+label,
+                                number(summary[prefix+'_min']),help=explanation)
+                    right.metric(('Максимальная ' if feminine else 'Максимальное ' if prefix=='word_similarity' else 'Максимальный ')+label,
+                                 number(summary[prefix+'_max']),help=explanation)
+                def count(key):return '—' if summary[key] is None else str(summary[key])
+                left,right=st.columns(2)
+                left.metric('Ошибки MQM',count('mqm_error_proposals'),help='Уникальные принятые замечания об ошибках из общего отчёта выбранного режима.')
+                right.metric('Наблюдения MQM',count('mqm_observations'),help='Все уникальные принятые наблюдения, включая допустимые варианты, неопределённость и замечания к выравниванию.')
+                st.metric('Всего ошибок и наблюдений MQM',count('mqm_total'),help='Сумма уникальных ошибок и наблюдений; отклонённые ответы не учитываются. Охват указан ниже.')
                 st.caption(f"Связи слов: {METHODS.get(summary['word_method'],'нет данных')} · обработано групп {percent(summary['word_computed_fraction'])}; среднее покрытие оригинала и перевода в вычисленных группах {percent(summary['word_coverage_mean'])}. Оценено окон COMETKiwi: {percent(summary['comet_scored_fraction'])}.")
                 st.caption(f"MQM: {STATUSES.get(summary['mqm_status'],'нет данных')} · охват слов оригинала {percent(summary['mqm_source_word_fraction'])}.")
                 if summary['includes_stale']:st.caption('Включены устаревшие результаты.')
@@ -77,8 +103,12 @@ def render_statistics(root):
     modes=sorted({r['mode'] for r in records if r['source']==source and r['mode']!='shared'},key=lambda m:m!='adaptive') or ['fixed']
     mode=b.selectbox('Режим контекста',modes,format_func=lambda m:'Адаптивный' if m=='adaptive' else 'Фиксированный',key='statistics_mode')
     include_stale=c.checkbox('Включать устаревшие',value=False,key='statistics_stale')
-    available=sorted({r['target'] for r in records if r['source']==source})
-    targets=st.multiselect('Сравниваемые переводы',available,default=available,key='statistics_targets_'+source)
+    available=comparison_targets(records,source)
+    selection_key='statistics_targets_'+source
+    if selection_key in st.session_state and any(t not in available for t in st.session_state[selection_key]):
+        st.session_state[selection_key]=[t for t in st.session_state[selection_key] if t in available]
+    targets=st.multiselect('Сравниваемые переводы',available,default=available,
+                          format_func=translation_label,key=selection_key)
     if not targets:st.info('Выберите хотя бы один перевод.');return
     selected=[r for r in records if r['source']==source and r['target'] in targets and r['mode'] in ('shared',mode)]
     current=[r for r in selected if include_stale or not r['stale']]
@@ -87,13 +117,13 @@ def render_statistics(root):
     if len(original_versions)>1:st.warning('В результатах используются разные версии оригинала. Прямое сравнение метрик некорректно без пересчёта на общем тексте.')
     headlines=key_statistics(current,targets)
     render_key_statistics(headlines)
-    inventory=[{'Перевод':r['target'],'Этап':TITLES[r['stage']],'Режим':MODES.get(r['mode'],'Неизвестный режим'),'Статус':STATUSES.get(r['status'],'Неизвестный статус'),
+    inventory=[{'Перевод':translation_label(r['target']),'Этап':TITLES[r['stage']],'Режим':MODES.get(r['mode'],'Неизвестный режим'),'Статус':STATUSES.get(r['status'],'Неизвестный статус'),
                 'Устарел':r['stale'],'Проверено входов по SHA-256':r['verified_inputs'],
                 'Обновлён (Бухарест)':datetime.fromtimestamp(r['mtime_ns']/1e9,ZoneInfo('Europe/Bucharest')).isoformat(timespec='seconds'),
                 'Файл':r['path'],'Замечания':'; '.join(r['warnings'])} for r in selected]
     overview=[]
     for target in targets:
-        row={'Перевод':target}
+        row={'Перевод':translation_label(target)}
         for stage,title in TITLES.items():
             item=next((r for r in current if r['stage']==stage and r['target']==target),None)
             row[title]=STATUSES.get(item['status'],'Неизвестный статус') if item else 'нет актуальных данных'
@@ -115,6 +145,7 @@ def render_statistics(root):
                 if type(value) is float:return f'{value:.6g}'
                 return str(value)
             for target in targets:shown[target]=shown[target].map(display)
+            shown=shown.rename(columns={t:translation_label(t) for t in targets})
             st.dataframe(shown,hide_index=True,width='stretch')
             with st.expander('Модели и параметры расчёта'):
                 st.json({r['target']:r['profile'] for r in items})
