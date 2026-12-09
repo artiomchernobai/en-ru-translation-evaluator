@@ -184,6 +184,53 @@ def test_candidate_screen_filters_and_locations(tmp_path):
     assert any('terminology_mismatch' in item.value for item in app.markdown)
 
 
+def test_candidate_screen_summarizes_repeated_signals_but_highlights_all_locations(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+    from src.ui.views import candidates as view
+    from src.processing.analysis.fragments import review_fragments
+
+    words, comet = pair(['Он не пришёл.', 'Она не пришла.'], ['He came.', 'She came.'])
+    report = collect_candidates(words, comet)
+    units = review_fragments(report)
+    assert len(units) == 1
+    assert len([s for s in units[0]['signals'] if s['code'] == 'negation_mismatch']) == 2
+    path = tmp_path / 'data/review_candidates/test.candidates.json'
+    path.parent.mkdir(parents=True)
+    path.write_text(json.dumps(report), encoding='utf-8')
+    original = path.read_bytes()
+    reader = Mock()
+    monkeypatch.setattr(view, 'show_candidate_review', reader)
+    app = AppTest.from_string(
+        f'from pathlib import Path\nfrom src.ui.views.candidates import render_candidates\n'
+        f'render_candidates(Path({str(tmp_path)!r}))').run()
+    assert not app.exception
+    assert len([m for m in app.markdown if m.value.startswith('negation_mismatch:')]) == 1
+    app.selectbox(key='candidate_highlight').set_value('negation_mismatch').run()
+    assert not app.exception
+    assert len([m for m in app.markdown if m.value.startswith('negation_mismatch:')]) == 1
+    payload = reader.call_args.args[0]
+    highlighted = {s['index']: ''.join(p['text'] for p in s['pieces'] if p['active'])
+                   for s in payload['panes']['source']['sentences']}
+    assert highlighted == {0: 'не', 1: 'не'}
+    assert path.read_bytes() == original
+
+
+def test_signal_summaries_keep_distinct_details_without_changing_evidence():
+    from src.ui.views.candidates import signal_summaries
+    signals = [
+        {'code': 'quantity_mismatch', 'message': 'Числа: 10 / 9.', 'source_spans': [1]},
+        {'code': 'unlinked_content', 'message': 'Есть несвязанные слова.'},
+        {'code': 'quantity_mismatch', 'message': 'Числа: 10 / 9.', 'source_spans': [2]},
+        {'code': 'quantity_mismatch', 'message': 'Числа: 20 / 30.'},
+    ]
+    before = deepcopy(signals)
+    summary = signal_summaries(signals)
+    assert list(summary) == ['quantity_mismatch', 'unlinked_content']
+    assert summary['quantity_mismatch'] == 'Числа: 10 / 9. Числа: 20 / 30.'
+    assert signals == before
+    assert signal_summaries([]) == {}
+
+
 def test_scores_rank_windows_but_do_not_locate_central_errors():
     w,c = pair()
     c['windows'][1]['verdict']['score'] = .1
