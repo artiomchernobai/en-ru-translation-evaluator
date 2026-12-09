@@ -260,7 +260,7 @@ def collect_statistics(root):
 
 
 def key_statistics(records, targets):
-    """Six headline measures with explicit missing values and coverage context."""
+    """Headline means, ranges and MQM totals with missing values and coverage."""
     result=[]
     for target in targets:
         stages={r['stage']:r for r in records if r['target']==target}
@@ -273,20 +273,31 @@ def key_statistics(records, targets):
         alignment=mqm.get('observations_by_kind.alignment_issue',0)
         known_observations=any(k.startswith('observations_by_kind.') for k in mqm) or mqm.get('unique_observations')==0
         warnings=errors+unknown+alignment if errors is not None and known_observations else None
-        if mqm.get('coverage.analyzed_fragments',mqm.get('coverage.analyzed_groups'))==0:warnings=None
-        cost=value('aligned','cost.paired.mean')
-        if cost is None:cost=value('word_alignment','alignment.cost.paired.mean')
+        observations=mqm.get('unique_observations')
+        if mqm.get('coverage.analyzed_fragments',mqm.get('coverage.analyzed_groups'))==0:
+            warnings=errors=observations=None
+        costs={}
+        for statistic in ('mean','min','max'):
+            cost=value('aligned',f'cost.paired.{statistic}')
+            if cost is None:cost=value('word_alignment',f'alignment.cost.paired.{statistic}')
+            costs['vecalign_'+statistic]=cost
         total=value('word_alignment','summary.block_count')
         computed=value('word_alignment',f'{method}.computed_groups')
-        result.append({'target':target,'vecalign_mean':cost,
+        result.append({'target':target,**costs,
                        'word_similarity_mean':value('word_alignment',f'{method}.similarity.mean'),
+                       'word_similarity_min':value('word_alignment',f'{method}.similarity.min'),
+                       'word_similarity_max':value('word_alignment',f'{method}.similarity.max'),
                        'word_coverage_mean':mean(fractions) if all(type(f) in (int,float) for f in fractions) else None,
                        'word_computed_fraction':computed/total if computed is not None and total else None,
                        'word_method':method,'comet_mean':value('translation_quality','score.mean'),
+                       'comet_min':value('translation_quality','score.min'),
+                       'comet_max':value('translation_quality','score.max'),
                        'comet_scored_fraction':value('translation_quality','windows.scored_fraction'),
                        'candidate_priority_max':value('review_candidates','priority.max'),
                        'candidate_priority_mean':value('review_candidates','priority.mean'),
                        'mqm_warnings':warnings,'mqm_error_proposals':errors,
+                       'mqm_observations':observations,
+                       'mqm_total':errors+observations if errors is not None and observations is not None else None,
                        'mqm_uncertain':unknown if 'mqm_reports' in stages else None,
                        'mqm_alignment_issues':alignment if 'mqm_reports' in stages else None,
                        'mqm_source_word_fraction':value('mqm_reports','coverage.source_word_fraction'),
