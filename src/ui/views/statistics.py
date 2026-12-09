@@ -82,7 +82,7 @@ def render_statistics(root):
     if not targets:st.info('Выберите хотя бы один перевод.');return
     selected=[r for r in records if r['source']==source and r['target'] in targets and r['mode'] in ('shared',mode)]
     current=[r for r in selected if include_stale or not r['stale']]
-    if any(r['stale'] for r in selected):st.warning('Обнаружены устаревшие результаты. По умолчанию они исключены из таблиц и графиков; подробности доступны в источниках данных.')
+    if any(r['stale'] for r in selected):st.warning('Обнаружены устаревшие результаты. По умолчанию они исключены из сравнения; подробности доступны в источниках данных.')
     original_versions={r.get('fingerprints',{}).get('source') for r in current if r.get('fingerprints',{}).get('source')}
     if len(original_versions)>1:st.warning('В результатах используются разные версии оригинала. Прямое сравнение метрик некорректно без пересчёта на общем тексте.')
     headlines=key_statistics(current,targets)
@@ -108,7 +108,6 @@ def render_statistics(root):
             profiles={json.dumps(r['profile'],sort_keys=True,ensure_ascii=False) for r in items}
             if len(profiles)>1:st.warning('Параметры или модели различаются между переводами. Проверьте конфигурации перед сравнением.')
             table=_table(items,targets)
-            labels=dict(zip(table['Код'],table['Метрика']))
             shown=table.drop(columns='Код').copy()
             def display(value):
                 if pd.isna(value):return '—'
@@ -117,19 +116,6 @@ def render_statistics(root):
                 return str(value)
             for target in targets:shown[target]=shown[target].map(display)
             st.dataframe(shown,hide_index=True,width='stretch')
-            numeric=[k for r in items for k in table['Код'] if type(r['metrics'].get(k)) in (int,float)]
-            if numeric:
-                options=sorted(set(numeric))
-                preferred={'texts':'target.normalized.sentences','aligned':'cost.paired.mean','word_alignment':'itermax.source.linked_fraction',
-                           'translation_quality':'score.mean','review_candidates':'candidate_group_fraction','mqm_reports':'coverage.source_word_fraction','corpus':'segments'}.get(stage)
-                metric=st.selectbox('Метрика на графике',options,index=options.index(preferred) if preferred in options else 0,
-                                    format_func=lambda k,names=labels:names[k],key='statistics_metric_'+stage)
-                chart=table.loc[table['Код']==metric,targets].T
-                chart.columns=['Значение'];chart.index.name='Перевод'
-                chart['Значение']=pd.to_numeric(chart['Значение'],errors='coerce')
-                if chart['Значение'].notna().any():
-                    with st.container(width=560,key='statistics_chart_'+stage):
-                        st.bar_chart(chart.dropna(),height=520,width='stretch',color='#5b9bd5')
             with st.expander('Модели и параметры расчёта'):
                 st.json({r['target']:r['profile'] for r in items})
     with tabs[-1]:

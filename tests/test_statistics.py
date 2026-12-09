@@ -168,9 +168,7 @@ def test_statistics_navigation_empty_and_two_translations(tmp_path):
     assert all('Код' not in df.value.columns for df in app.dataframe)
     table=next(df.value for df in app.dataframe if list(df.value.columns)==['Метрика','version-b'])
     assert not any(str(v).startswith(('source.','target.','summary.','coverage.')) for v in table['Метрика'])
-    # The chart keeps its stored metric identity after changing the display label.
-    app.selectbox(key='statistics_metric_texts').set_value('target.normalized.tokens').run()
-    assert not app.exception
+    assert not any(str(s.key).startswith('statistics_metric_') for s in app.selectbox)
 
 
 def test_metric_descriptions_cover_generated_results_and_unknown_keys_are_readable(tmp_path):

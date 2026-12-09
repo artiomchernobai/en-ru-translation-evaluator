@@ -136,12 +136,10 @@ def test_statistics_page_reads_existing_artifacts_and_builds_comparison(applicat
             assert headline.evaluate('(e)=>parseFloat(getComputedStyle(e).fontSize)')>=28
             assert headline.bounding_box()['y']<page.get_by_role('tablist').bounding_box()['y']
             page.get_by_role('tab',name='COMETKiwi',exact=True).click()
-            playwright.expect(page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_role('combobox',name='Метрика на графике',exact=True)).to_have_value('Средний COMETKiwi по оценённым окнам')
+            playwright.expect(page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_test_id('stDataFrame')).to_be_visible()
+            playwright.expect(page.get_by_role('combobox',name='Метрика на графике',exact=True)).to_have_count(0)
             playwright.expect(page.get_by_role('button',name='Скачать статистику JSON',exact=True)).to_be_visible()
-            plot=page.get_by_role('tabpanel',name='COMETKiwi',exact=True).get_by_test_id('stVegaLiteChart')
-            playwright.expect(plot).to_be_visible()
-            box=plot.bounding_box()
-            assert box['width']<=565 and box['height']>=500
+            playwright.expect(page.get_by_test_id('stVegaLiteChart')).to_have_count(0)
             assert page.title()=='Анализ перевода'
             playwright.expect(page.get_by_role('button',name='Запуск',exact=True)).to_be_visible()
             assert not errors
