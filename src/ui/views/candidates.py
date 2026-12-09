@@ -23,6 +23,17 @@ def signal_description(signal):
         '; центральная ошибка не установлена.', '.')
 
 
+def signal_summaries(signals):
+    """One display entry per signal type; keep distinct details in first-seen order."""
+    summaries = {}
+    for signal in signals:
+        descriptions = summaries.setdefault(signal['code'], [])
+        description = signal_description(signal)
+        if description not in descriptions:
+            descriptions.append(description)
+    return {code: ' '.join(descriptions) for code, descriptions in summaries.items()}
+
+
 def highlight(text, spans):
     """Escape user text and merge overlapping half-open sentence ranges."""
     ranges = []
@@ -92,8 +103,8 @@ def _render_candidates(root: Path):
         signals = [s for s in candidate['signals'] if selected == 'Все сигналы' or s['code'] == selected]
         with st.expander('Основания и значение приоритета'):
             st.caption('Приоритет группы — сумма весов эвристик с ограничением 100. Для объединённого окна берётся максимум приоритетов его якорей, а не повторная сумма сигналов.')
-            for signal in signals:
-                st.write(f"{signal['code']}: {signal_description(signal)}")
+            for code, description in signal_summaries(signals).items():
+                st.write(f"{code}: {description}")
         fragment_navigation(items, selected=index, key='candidate_index',
                             indicator=lambda c: f"№{c['group_index']} · приоритет {c['priority']}")
         payload = candidate_payload(data, candidate, items, signals, mode=view_mode,
